@@ -1,6 +1,6 @@
 "use client";
 
-import { useChatStore, createThread, type Thread } from "@/lib/store";
+import { useChatStore, createThread, triggerSync, type Thread } from "@/lib/store";
 import { useCallback, useMemo } from "react";
 
 /* ── Helpers ─────────────────────────────────────────────── */
@@ -27,8 +27,7 @@ export function Sidebar() {
   const selectThread = useChatStore((s) => s.setActiveThread);
   const sidebarOpen = useChatStore((s) => s.sidebarOpen);
   const setSidebarOpen = useChatStore((s) => s.setSidebarOpen);
-  // We'll wire selectThread with data-fetching later; for now just
-  // set the active ID. The ChatPane effect will load messages.
+  const syncStatus = useChatStore((s) => s.syncStatus);
 
   const grouped = useMemo(() => {
     const map: Record<string, Thread[]> = {};
@@ -111,18 +110,19 @@ export function Sidebar() {
         </button>
       </div>
 
-      {/* Sync button placeholder */}
+      {/* Sync button */}
       <div className="px-3 pb-2">
         <button
-          disabled
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-muted transition-colors"
-          aria-label="Sync (coming soon)"
+          onClick={triggerSync}
+          disabled={syncStatus === "syncing"}
+          className="flex w-full items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-sm transition-colors hover:bg-surface2 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          aria-label="Sync knowledge base"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 20 20"
             fill="currentColor"
-            className="size-4"
+            className={`size-4 ${syncStatus === "syncing" ? "animate-spin" : ""}`}
             aria-hidden="true"
           >
             <path
@@ -131,7 +131,13 @@ export function Sidebar() {
               clipRule="evenodd"
             />
           </svg>
-          Sync
+          {syncStatus === "syncing"
+            ? "Syncing\u2026"
+            : syncStatus === "complete"
+              ? "Synced \u2713"
+              : syncStatus === "error"
+                ? "Sync failed"
+                : "Sync"}
         </button>
       </div>
 
