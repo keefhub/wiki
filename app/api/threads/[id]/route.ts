@@ -24,6 +24,7 @@ export async function GET(
         new Date(b.created_at as string).getTime()
     )
     .map((r) => ({
+      id: r.id as string,
       role: r.role as string,
       content: r.content as string,
       created_at: r.created_at as string,

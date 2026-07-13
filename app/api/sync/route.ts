@@ -47,6 +47,7 @@ export async function POST() {
         page_id: "",
         page_title: "",
         page_path: "",
+        heading_path: "",
       },
     ]);
 
@@ -70,6 +71,7 @@ export async function POST() {
             page_id: chunk.pageId,
             page_title: chunk.pageTitle,
             page_path: chunk.pagePath,
+            heading_path: chunk.headingPath,
           },
         ]);
         totalChunks++;

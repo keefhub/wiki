@@ -1,7 +1,7 @@
 "use client";
 
 import { useChatStore, selectThread, type Thread } from "@/lib/store";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { MessageStream } from "@/components/chat/message-stream";
 import { Composer } from "@/components/chat/composer";
 
@@ -12,8 +12,10 @@ export function ChatPane() {
   const setSidebarOpen = useChatStore((s) => s.setSidebarOpen);
 
   // Load messages when a thread is selected
+  const loadedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (activeThreadId) {
+    if (activeThreadId && activeThreadId !== loadedRef.current) {
+      loadedRef.current = activeThreadId;
       selectThread(activeThreadId);
     }
   }, [activeThreadId]);

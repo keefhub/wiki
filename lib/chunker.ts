@@ -26,7 +26,7 @@ export function chunkMarkdown(input: ChunkInput): Chunk[] {
   const chunks: Chunk[] = [];
 
   // Split on ## or ### headings
-  const headingRegex = /^(#{2,3})\s+(.+)$/gm;
+  const headingRegex = /^(#{1,3})\s+(.+)$/gm;
   let lastIndex = 0;
   let lastHeading = "Introduction";
   let match: RegExpExecArray | null;

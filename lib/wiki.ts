@@ -49,9 +49,9 @@ export async function fetchWikiPages(): Promise<WikiPage[]> {
 
   for (const page of listData.pages.list) {
     const singleQuery = gql`
-      {
+      query getPage($id: String!) {
         pages {
-          single(id: "${page.id}") {
+          single(id: $id) {
             id
             title
             path
@@ -62,7 +62,7 @@ export async function fetchWikiPages(): Promise<WikiPage[]> {
     `;
 
     try {
-      const singleData = await client.request<WikiPageResponse>(singleQuery);
+      const singleData = await client.request<WikiPageResponse>(singleQuery, { id: page.id });
       if (singleData.pages.single) {
         pages.push({
           id: singleData.pages.single.id,
@@ -76,5 +76,7 @@ export async function fetchWikiPages(): Promise<WikiPage[]> {
     }
   }
 
+  // TODO: Add pagination support for pages.list — wiki.js may limit results;
+  // for large wikis we need to paginate through all pages.
   return pages;
 }

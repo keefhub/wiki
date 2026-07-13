@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a POC runbook assistant that answers project/runbook questions from wiki.js content using Ollama Mistral 3B and embedded LanceDB, with manual sync triggered on wiki updates.
+**Goal:** Build a POC runbook assistant that answers project/runbook questions from wiki.js content using Ollama Mistral and embedded LanceDB, with manual sync triggered on wiki updates.
 
 **Architecture:** Next.js hosts both the UI and API routes. The API layer fetches wiki.js pages via GraphQL, chunks and embeds content through Ollama, and stores vectors in embedded LanceDB. Chat uses RAG retrieval and streams responses via SSE to the frontend.
 
@@ -14,7 +14,7 @@
 - wiki.js is the single source of truth and is read-only from this app.
 - Sync is manually triggered on wiki updates; no automatic/polling sync.
 - Vector store is embedded LanceDB in the app container, persisted at `./data/lancedb`.
-- LLM and embedding model is `mistral:3b` via Ollama.
+- LLM and embedding model is `mistral` via Ollama.
 - Retrieval defaults to top-K = 5 and chunk size target ~500 tokens, heading-aware.
 - Sync behavior is full replace for the `chunks` table (drop and rebuild), idempotent by design.
 - API errors must use explicit status codes: 503 Ollama unreachable, 502 wiki.js unreachable, 409 concurrent sync.
@@ -66,7 +66,7 @@ Expected: package added under `devDependencies`.
 
 ```
 OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_MODEL=mistral:3b
+OLLAMA_MODEL=mistral
 WIKI_BASE_URL=http://localhost:3001
 WIKI_GRAPHQL_PATH=/graphql
 LANCEDB_PATH=./data/lancedb
@@ -94,7 +94,7 @@ function requireEnv(name: string, fallback?: string): string {
 export function getConfig(): AppConfig {
   return {
     ollamaBaseUrl: requireEnv("OLLAMA_BASE_URL", "http://localhost:11434"),
-    ollamaModel: requireEnv("OLLAMA_MODEL", "mistral:3b"),
+    ollamaModel: requireEnv("OLLAMA_MODEL", "mistral"),
     wikiBaseUrl: requireEnv("WIKI_BASE_URL", "http://localhost:3001"),
     wikiGraphqlPath: requireEnv("WIKI_GRAPHQL_PATH", "/graphql"),
     lancedbPath: requireEnv("LANCEDB_PATH", "./data/lancedb"),

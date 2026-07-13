@@ -6,7 +6,7 @@ export type Thread = {
   lastMessage: string;
   updatedAt: string;
 };
-export type Message = { role: "user" | "assistant"; content: string };
+export type Message = { id: string; role: "user" | "assistant"; content: string };
 
 type ChatState = {
   threads: Thread[];
@@ -87,10 +87,10 @@ export async function sendMessage(content: string) {
   if (!activeThreadId) return;
 
   // Append user message immediately
-  useChatStore.getState().appendMessage({ role: "user", content });
+  useChatStore.getState().appendMessage({ id: crypto.randomUUID(), role: "user", content });
   useChatStore.getState().setSendError(null);
   useChatStore.getState().setStreaming(true);
-  useChatStore.getState().appendMessage({ role: "assistant", content: "" });
+  useChatStore.getState().appendMessage({ id: crypto.randomUUID(), role: "assistant", content: "" });
 
   const abortController = new AbortController();
   useChatStore.getState().setAbortController(abortController);
@@ -135,11 +135,11 @@ export async function sendMessage(content: string) {
           const parsed = JSON.parse(payload) as { token?: string };
           if (parsed.token) {
             const state = useChatStore.getState();
-            const msgs = [...state.messages];
+            const msgs = state.messages;
             const last = msgs[msgs.length - 1];
             if (last?.role === "assistant") {
-              last.content += parsed.token;
-              state.setMessages(msgs);
+              const updated = { ...last, content: last.content + parsed.token };
+              state.setMessages([...msgs.slice(0, -1), updated]);
             }
           }
         } catch {

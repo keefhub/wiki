@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     for (const row of results) {
       contexts.push({
         pageTitle: row.page_title as string,
-        headingPath: row.page_path as string,
+        headingPath: row.heading_path as string,
         text: row.text as string,
       });
     }
@@ -95,6 +95,7 @@ export async function POST(request: Request) {
             `data: ${JSON.stringify({ error: "Stream failed" })}\n\n`
           )
         );
+        controller.enqueue(new TextEncoder().encode("data: [DONE]\n\n"));
       }
 
       controller.close();

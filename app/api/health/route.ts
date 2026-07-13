@@ -38,19 +38,20 @@ export async function GET() {
   }
 
   // Check LanceDB
+  let lancedbError = false;
   try {
     await ensureTables();
     await getDb();
     result.lancedb = true;
   } catch {
     result.lancedb = false;
+    lancedbError = true;
   }
 
   const allOk = result.ollama && result.wiki && result.lancedb;
-  const anyFailed = !result.ollama || !result.wiki || !result.lancedb;
 
   return Response.json({
-    status: allOk ? "ok" : anyFailed ? "degraded" : "error",
+    status: lancedbError ? "error" : allOk ? "ok" : "degraded",
     ...result,
   });
 }

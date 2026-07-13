@@ -1,16 +1,16 @@
 # Runbook Assistant
 
-A RAG-powered chat assistant for querying project knowledge stored in wiki.js. Users ask natural-language questions and get answers grounded in wiki content, powered by Mistral 3B (via Ollama) for embeddings and LLM inference.
+A RAG-powered chat assistant for querying project knowledge stored in wiki.js. Users ask natural-language questions and get answers grounded in wiki content, powered by Mistral (via Ollama) for embeddings and LLM inference.
 
 ## Architecture
 
 The stack runs as three Docker containers:
 
-| Container | Image             | Role                                              |
-| --------- | ----------------- | ------------------------------------------------- |
-| `app`     | Next.js + LanceDB | Chat UI, API routes, embedded vector database     |
-| `ollama`  | ollama/ollama     | Embedding generation + LLM inference (Mistral 3B) |
-| `wiki`    | requarks/wiki:2   | Source of truth — serves pages via GraphQL API    |
+| Container | Image             | Role                                           |
+| --------- | ----------------- | ---------------------------------------------- |
+| `app`     | Next.js + LanceDB | Chat UI, API routes, embedded vector database  |
+| `ollama`  | ollama/ollama     | Embedding generation + LLM inference (Mistral) |
+| `wiki`    | requarks/wiki:2   | Source of truth — serves pages via GraphQL API |
 
 LanceDB runs in-process inside the `app` container. Data files persist at `./data/lancedb` via a mounted volume.
 
@@ -54,10 +54,10 @@ docker compose up --build -d
 
 This builds the `app` container and starts all three services. The first run will pull the Ollama and wiki.js images.
 
-Once started, pull the Mistral 3B model inside the Ollama container:
+Once started, pull the Mistral model inside the Ollama container:
 
 ```bash
-docker compose exec ollama ollama pull mistral:3b
+docker compose exec ollama ollama pull mistral
 ```
 
 To stop:
@@ -100,5 +100,5 @@ Returns JSON with stats: pages indexed, chunks created, and duration.
 | —      | Empty wiki (no pages)           | Sync completes with 0 indexed. Chat: "No knowledge base indexed yet." |
 | —      | Query matches nothing           | Low-similarity results. Assistant says it lacks info.                 |
 | 409    | Concurrent syncs                | "Sync already in progress."                                           |
-| —      | Model not pulled                | Clear error: "Run `ollama pull mistral:3b`."                          |
+| —      | Model not pulled                | Clear error: "Run `ollama pull mistral`."                             |
 | —      | LanceDB file corruption         | Suggest re-sync as recovery. `chunks` is always replaceable.          |

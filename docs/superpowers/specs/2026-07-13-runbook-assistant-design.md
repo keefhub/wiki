@@ -5,7 +5,7 @@
 
 ## Overview
 
-A RAG-powered chat assistant for querying project knowledge stored in wiki.js. Users ask natural-language questions and get answers grounded in wiki content. Built as a Docker Compose stack with Next.js (frontend + API), Ollama (Mistral 3B for embeddings and LLM), and LanceDB (embedded vector DB). No auth — POC scope.
+A RAG-powered chat assistant for querying project knowledge stored in wiki.js. Users ask natural-language questions and get answers grounded in wiki content. Built as a Docker Compose stack with Next.js (frontend + API), Ollama (Mistral for embeddings and LLM), and LanceDB (embedded vector DB). No auth — POC scope.
 
 ## Architecture
 
@@ -14,7 +14,7 @@ A RAG-powered chat assistant for querying project knowledge stored in wiki.js. U
 | Unit        | Container | Role                                                  |
 | ----------- | --------- | ----------------------------------------------------- |
 | Next.js App | `app`     | Chat UI + API routes + LanceDB embedded (file-backed) |
-| Ollama      | `ollama`  | Embedding generation + LLM inference (Mistral 3B)     |
+| Ollama      | `ollama`  | Embedding generation + LLM inference (Mistral)        |
 | wiki.js     | `wiki`    | Source of truth — serves pages via GraphQL API        |
 
 LanceDB runs in-process inside the Next.js container via its Node.js native bindings. Data files persist in a Docker volume (`./data/lancedb`).
@@ -64,7 +64,7 @@ All under `/api/`:
 | ------------ | --------- | ----------------------------- |
 | `id`         | auto      | Row ID                        |
 | `text`       | string    | Chunk content                 |
-| `vector`     | float32[] | Embedding from Mistral 3B     |
+| `vector`     | float32[] | Embedding from Mistral        |
 | `page_id`    | string    | wiki.js page UUID             |
 | `page_title` | string    | Human-readable page title     |
 | `page_path`  | string    | wiki.js path for linking back |
@@ -159,7 +159,7 @@ type ChatState = {
 | Empty wiki (no pages)           | Sync completes with 0 indexed. Chat: "No knowledge base indexed yet." |
 | Query matches nothing           | Low-similarity results. Assistant says it lacks info.                 |
 | Concurrent syncs                | 409 Conflict: "Sync already in progress."                             |
-| Model not pulled                | Clear error: "Run `ollama pull mistral:3b`."                          |
+| Model not pulled                | Clear error: "Run `ollama pull mistral`."                             |
 | LanceDB file corruption         | Suggest re-sync as recovery. `chunks` is always replaceable.          |
 
 ## Docker Compose Health Checks
@@ -207,5 +207,5 @@ Dockerfile
 - Authentication / multi-user
 - Incremental sync (full replace only)
 - Conversation history persistence across container rebuilds (LanceDB volume handles this indirectly)
-- Model selection UI (hardcoded to Mistral 3B)
+- Model selection UI (hardcoded to Mistral)
 - wiki.js write-back (read-only integration)

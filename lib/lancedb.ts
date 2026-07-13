@@ -23,6 +23,7 @@ export async function ensureTables(): Promise<void> {
         page_id: "",
         page_title: "",
         page_path: "",
+        heading_path: "",
       },
     ]);
   }
@@ -34,7 +35,7 @@ export async function ensureTables(): Promise<void> {
         thread_id: "",
         role: "",
         content: "",
-        created_at: new Date().toISOString(),
+        created_at: "",
       },
     ]);
   }

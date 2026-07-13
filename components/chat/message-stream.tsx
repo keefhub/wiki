@@ -111,9 +111,9 @@ export function MessageStream({ messages }: { messages: Message[] }) {
           // Skip empty assistant messages (rendered as skeleton below)
           if (msg.role === "assistant" && msg.content === "") return null;
           return msg.role === "user" ? (
-            <UserMessage key={msg.role + "-" + i} content={msg.content} />
+            <UserMessage key={msg.id} content={msg.content} />
           ) : (
-            <AssistantMessage key={msg.role + "-" + i} content={msg.content} />
+            <AssistantMessage key={msg.id} content={msg.content} />
           );
         })}
 

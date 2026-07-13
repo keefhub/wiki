@@ -17,7 +17,7 @@ function requireEnv(name: string, fallback?: string): string {
 export function getConfig(): AppConfig {
   return {
     ollamaBaseUrl: requireEnv("OLLAMA_BASE_URL", "http://localhost:11434"),
-    ollamaModel: requireEnv("OLLAMA_MODEL", "mistral:3b"),
+    ollamaModel: requireEnv("OLLAMA_MODEL", "mistral"),
     wikiBaseUrl: requireEnv("WIKI_BASE_URL", "http://localhost:3001"),
     wikiGraphqlPath: requireEnv("WIKI_GRAPHQL_PATH", "/graphql"),
     lancedbPath: requireEnv("LANCEDB_PATH", "./data/lancedb"),

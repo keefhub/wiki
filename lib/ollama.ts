@@ -6,6 +6,7 @@ export async function createEmbedding(input: string): Promise<number[]> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ model: config.ollamaModel, prompt: input }),
+    signal: AbortSignal.timeout(30000),
   });
 
   if (!response.ok) {
@@ -28,6 +29,7 @@ export async function* streamCompletion(payload: {
       prompt: payload.prompt,
       stream: true,
     }),
+    signal: AbortSignal.timeout(10000),
   });
 
   if (!response.ok) {
