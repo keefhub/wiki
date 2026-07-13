@@ -1,36 +1,104 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Runbook Assistant
 
-## Getting Started
+A RAG-powered chat assistant for querying project knowledge stored in wiki.js. Users ask natural-language questions and get answers grounded in wiki content, powered by Mistral 3B (via Ollama) for embeddings and LLM inference.
 
-First, run the development server:
+## Architecture
+
+The stack runs as three Docker containers:
+
+| Container | Image             | Role                                              |
+| --------- | ----------------- | ------------------------------------------------- |
+| `app`     | Next.js + LanceDB | Chat UI, API routes, embedded vector database     |
+| `ollama`  | ollama/ollama     | Embedding generation + LLM inference (Mistral 3B) |
+| `wiki`    | requarks/wiki:2   | Source of truth — serves pages via GraphQL API    |
+
+LanceDB runs in-process inside the `app` container. Data files persist at `./data/lancedb` via a mounted volume.
+
+## Prerequisites
+
+- [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/install/)
+- Node.js 20+ (for local development only)
+- At least 4 GB of RAM available for the Ollama container
+
+## Local Development
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Create a `.env.local` file from the example:
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+   Adjust variables as needed. By default, the app expects Ollama on `http://localhost:11434` and wiki.js on `http://localhost:3001`.
+
+3. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+   Open [http://localhost:3000](http://localhost:3000) to view the app.
+
+## Docker
+
+Start the full stack with Docker Compose:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+docker compose up --build -d
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+This builds the `app` container and starts all three services. The first run will pull the Ollama and wiki.js images.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Once started, pull the Mistral 3B model inside the Ollama container:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+docker compose exec ollama ollama pull mistral:3b
+```
 
-## Learn More
+To stop:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+docker compose down
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+To stop and remove volumes (clears Ollama models and wiki data):
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+docker compose down -v
+```
 
-## Deploy on Vercel
+## Syncing the Knowledge Base
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+After editing pages in wiki.js, trigger a re-index by sending a `POST` request to the sync endpoint:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+curl -X POST http://localhost:3000/api/sync
+```
+
+The sync:
+
+1. Fetches all pages from wiki.js via GraphQL
+2. Chunks each page (heading-aware, ~500 tokens)
+3. Embeds each chunk via Ollama
+4. Rebuilds the LanceDB `chunks` table (full replace — idempotent)
+
+Returns JSON with stats: pages indexed, chunks created, and duration.
+
+> **Note:** Sync is manual only. There is no auto-sync or webhook integration in this POC.
+
+## Troubleshooting
+
+| Status | Scenario                        | Behavior / Fix                                                        |
+| ------ | ------------------------------- | --------------------------------------------------------------------- |
+| 503    | Ollama unreachable              | Frontend shows "Assistant is unavailable" banner.                     |
+| 502    | wiki.js unreachable during sync | Sync button shows error.                                              |
+| —      | Empty wiki (no pages)           | Sync completes with 0 indexed. Chat: "No knowledge base indexed yet." |
+| —      | Query matches nothing           | Low-similarity results. Assistant says it lacks info.                 |
+| 409    | Concurrent syncs                | "Sync already in progress."                                           |
+| —      | Model not pulled                | Clear error: "Run `ollama pull mistral:3b`."                          |
+| —      | LanceDB file corruption         | Suggest re-sync as recovery. `chunks` is always replaceable.          |
