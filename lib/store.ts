@@ -115,8 +115,9 @@ export async function sendMessage(content: string) {
 
     const decoder = new TextDecoder();
     let buffer = "";
+    let streamDone = false;
 
-    while (true) {
+    while (!streamDone) {
       const { done, value } = await reader.read();
       if (done) break;
 
@@ -128,7 +129,7 @@ export async function sendMessage(content: string) {
         if (!line.startsWith("data: ")) continue;
         const payload = line.slice(6);
 
-        if (payload === "[DONE]") break;
+        if (payload === "[DONE]") { streamDone = true; break; }
 
         try {
           const parsed = JSON.parse(payload) as { token?: string };
@@ -148,7 +149,12 @@ export async function sendMessage(content: string) {
     }
   } catch (err: unknown) {
     if (err instanceof Error && err.name === "AbortError") {
-      // User stopped – keep partial output
+      const state = useChatStore.getState();
+      const msgs = state.messages;
+      const last = msgs[msgs.length - 1];
+      if (last?.role === "assistant" && last.content === "") {
+        state.setMessages(msgs.slice(0, -1));
+      }
     } else {
       const msg = err instanceof Error ? err.message : "Unknown error";
       useChatStore.getState().setSendError(msg);
