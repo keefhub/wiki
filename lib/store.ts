@@ -14,12 +14,14 @@ type ChatState = {
   messages: Message[];
   isStreaming: boolean;
   syncStatus: "idle" | "syncing" | "error";
+  sidebarOpen: boolean;
   setThreads: (threads: Thread[]) => void;
   setActiveThread: (id: string | null) => void;
   setMessages: (messages: Message[]) => void;
   appendMessage: (message: Message) => void;
   setStreaming: (value: boolean) => void;
   setSyncStatus: (value: ChatState["syncStatus"]) => void;
+  setSidebarOpen: (open: boolean) => void;
 };
 
 export const useChatStore = create<ChatState>((set) => ({
@@ -28,6 +30,7 @@ export const useChatStore = create<ChatState>((set) => ({
   messages: [],
   isStreaming: false,
   syncStatus: "idle",
+  sidebarOpen: false,
   setThreads: (threads) => set({ threads }),
   setActiveThread: (id) => set({ activeThreadId: id }),
   setMessages: (messages) => set({ messages }),
@@ -35,6 +38,7 @@ export const useChatStore = create<ChatState>((set) => ({
     set((s) => ({ messages: [...s.messages, message] })),
   setStreaming: (value) => set({ isStreaming: value }),
   setSyncStatus: (value) => set({ syncStatus: value }),
+  setSidebarOpen: (open) => set({ sidebarOpen: open }),
 }));
 
 // ── Data-fetching actions ──────────────────────────────────────────

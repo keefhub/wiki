@@ -26,11 +26,13 @@
 ### Task 1: Environment and Dependency Baseline
 
 **Files:**
+
 - Modify: `package.json`
 - Create: `.env.example`
 - Create: `lib/config.ts`
 
 **Interfaces:**
+
 - Consumes: none.
 - Produces:
   - `getConfig(): { ollamaBaseUrl: string; ollamaModel: string; wikiBaseUrl: string; wikiGraphqlPath: string; lancedbPath: string }`
@@ -43,17 +45,21 @@ Expected: directory listing including `01-app`, `02-pages`, `03-architecture`, `
 - [ ] **Step 2: Install runtime dependencies.**
 
 Run:
+
 ```bash
 npm install @lancedb/lancedb graphql-request graphql react-markdown react-syntax-highlighter uuid zustand
 ```
+
 Expected: install completes without errors; `package.json` and `package-lock.json` updated.
 
 - [ ] **Step 3: Install dev dependency for syntax highlighter typing.**
 
 Run:
+
 ```bash
 npm install --save-dev @types/react-syntax-highlighter
 ```
+
 Expected: package added under `devDependencies`.
 
 - [ ] **Step 4: Add `.env.example` with explicit variables.**
@@ -113,12 +119,14 @@ git commit -m "chore: add runbook assistant dependencies and typed env config"
 ### Task 2: Core Back-end Adapters and Health Endpoint
 
 **Files:**
+
 - Create: `lib/lancedb.ts`
 - Create: `lib/wiki.ts`
 - Create: `lib/ollama.ts`
 - Create: `app/api/health/route.ts`
 
 **Interfaces:**
+
 - Consumes: `getConfig()` from `lib/config.ts` (Task 1).
 - Produces:
   - `getDb(): Promise<LanceDbConnection>`
@@ -148,6 +156,7 @@ Use `graphql-request` to query wiki.js at `${wikiBaseUrl}${wikiGraphqlPath}`. Qu
 - [ ] **Step 5: Implement `app/api/health/route.ts`.**
 
 `GET` handler that pings Ollama (`GET /api/tags`), wiki.js (GraphQL introspection or a trivial query), and LanceDB (`ensureTables()`), returning:
+
 ```json
 { "status": "ok" | "degraded" | "error", "ollama": true, "wiki": true, "lancedb": true }
 ```
@@ -155,9 +164,11 @@ Use `graphql-request` to query wiki.js at `${wikiBaseUrl}${wikiGraphqlPath}`. Qu
 - [ ] **Step 6: Run verification.**
 
 Run: `npm run dev` (background), then:
+
 ```bash
 curl -s http://localhost:3000/api/health
 ```
+
 Expected: `200` with JSON body containing `status`, `ollama`, `wiki`, `lancedb` keys. If Ollama/wiki.js are not running locally, `status` should be `"degraded"` with the corresponding boolean `false` — this is acceptable for this task; full connectivity is verified in later tasks once services are running.
 
 - [ ] **Step 7: Commit.**
@@ -172,12 +183,14 @@ git commit -m "feat: add lancedb, wiki, and ollama adapters plus health endpoint
 ### Task 3: Chunking and Manual Sync Pipeline
 
 **Files:**
+
 - Create: `lib/chunker.ts`
 - Create: `lib/sync-lock.ts`
 - Create: `app/api/sync/route.ts`
 - Test: `lib/chunker.test.ts`
 
 **Interfaces:**
+
 - Consumes: `fetchWikiPages()`, `createEmbedding()`, `ensureTables()`, `getDb()` (Task 2).
 - Produces:
   - `chunkMarkdown(input: { pageId: string; title: string; path: string; content: string }): Array<{ text: string; pageId: string; pageTitle: string; pagePath: string; headingPath: string }>`
@@ -193,7 +206,12 @@ import { chunkMarkdown } from "./chunker";
 describe("chunkMarkdown", () => {
   it("splits on heading boundaries", () => {
     const content = "## Section A\ntext a\n\n## Section B\ntext b";
-    const chunks = chunkMarkdown({ pageId: "p1", title: "Page", path: "/p1", content });
+    const chunks = chunkMarkdown({
+      pageId: "p1",
+      title: "Page",
+      path: "/p1",
+      content,
+    });
     expect(chunks).toHaveLength(2);
     expect(chunks[0].headingPath).toBe("Section A");
     expect(chunks[1].headingPath).toBe("Section B");
@@ -202,7 +220,12 @@ describe("chunkMarkdown", () => {
   it("splits oversized sections by paragraph", () => {
     const bigParagraph = "word ".repeat(600);
     const content = `## Big Section\n${bigParagraph}\n\nSecond paragraph.`;
-    const chunks = chunkMarkdown({ pageId: "p1", title: "Page", path: "/p1", content });
+    const chunks = chunkMarkdown({
+      pageId: "p1",
+      title: "Page",
+      path: "/p1",
+      content,
+    });
     expect(chunks.length).toBeGreaterThan(1);
     for (const c of chunks) {
       expect(c.pageId).toBe("p1");
@@ -213,8 +236,17 @@ describe("chunkMarkdown", () => {
 
   it("retains metadata on every chunk", () => {
     const content = "## Only Section\nshort text";
-    const chunks = chunkMarkdown({ pageId: "abc", title: "T", path: "/t", content });
-    expect(chunks[0]).toMatchObject({ pageId: "abc", pageTitle: "T", pagePath: "/t" });
+    const chunks = chunkMarkdown({
+      pageId: "abc",
+      title: "T",
+      path: "/t",
+      content,
+    });
+    expect(chunks[0]).toMatchObject({
+      pageId: "abc",
+      pageTitle: "T",
+      pagePath: "/t",
+    });
   });
 });
 ```
@@ -246,17 +278,21 @@ Simple in-memory module-level boolean flag (acceptable for single-process POC): 
 - [ ] **Step 7: Verify sync endpoint manually.**
 
 Run: `npm run dev`, then:
+
 ```bash
 curl -s -X POST http://localhost:3000/api/sync
 ```
+
 Expected: JSON response with `stats.pagesIndexed`, `stats.chunksCreated`, `stats.durationMs` (or a `502` if wiki.js isn't reachable in the dev environment — acceptable at this stage, note it in the report).
 
 - [ ] **Step 8: Verify concurrent sync behavior.**
 
 Run:
+
 ```bash
 for i in 1 2 3; do curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:3000/api/sync & done; wait
 ```
+
 Expected: exactly one `200` (or `502`) and the rest `409`.
 
 - [ ] **Step 9: Commit.**
@@ -271,12 +307,14 @@ git commit -m "feat: implement manual wiki sync with chunking, embeddings, and l
 ### Task 4: RAG Chat and Thread APIs
 
 **Files:**
+
 - Create: `lib/prompt.ts`
 - Create: `app/api/chat/route.ts`
 - Create: `app/api/threads/route.ts`
 - Create: `app/api/threads/[id]/route.ts`
 
 **Interfaces:**
+
 - Consumes: `createEmbedding()`, `streamCompletion()` (Task 2); LanceDB vector search and `threads` table writes (Task 2).
 - Produces:
   - `buildRagPrompt(input: { query: string; contexts: Array<{ pageTitle: string; headingPath: string; text: string }> }): string`
@@ -321,11 +359,13 @@ User: ${input.query}`;
 - [ ] **Step 5: Verify chat streaming.**
 
 Run:
+
 ```bash
 curl -N -X POST http://localhost:3000/api/chat \
   -H "Content-Type: application/json" \
   -d '{"threadId":"t1","content":"How do I restart service X?"}'
 ```
+
 Expected: a sequence of `data: {"token":"..."}` lines terminated by `data: [DONE]`.
 
 - [ ] **Step 6: Verify route error paths.**
@@ -346,6 +386,7 @@ git commit -m "feat: add rag chat sse endpoint and thread management apis"
 ### Task 5: Chat UI Shell and Theming
 
 **Files:**
+
 - Modify: `app/page.tsx`
 - Modify: `app/layout.tsx`
 - Modify: `app/globals.css`
@@ -359,6 +400,7 @@ git commit -m "feat: add rag chat sse endpoint and thread management apis"
 - Create: `components/chat/assistant-message.tsx`
 
 **Interfaces:**
+
 - Consumes: `/api/threads`, `/api/threads/[id]`, `/api/chat`, `/api/sync` (Tasks 3–4).
 - Produces:
   - `ChatState`: `{ threads: Thread[]; activeThreadId: string | null; messages: Message[]; isStreaming: boolean; syncStatus: 'idle' | 'syncing' | 'error' }`
@@ -373,7 +415,12 @@ Add the CSS custom properties from `RUNBOOK_ASSISTANT_FRONTEND.md` (light and da
 ```ts
 import { create } from "zustand";
 
-export type Thread = { id: string; title: string; lastMessage: string; updatedAt: string };
+export type Thread = {
+  id: string;
+  title: string;
+  lastMessage: string;
+  updatedAt: string;
+};
 export type Message = { role: "user" | "assistant"; content: string };
 
 type ChatState = {
@@ -399,7 +446,8 @@ export const useChatStore = create<ChatState>((set) => ({
   setThreads: (threads) => set({ threads }),
   setActiveThread: (id) => set({ activeThreadId: id }),
   setMessages: (messages) => set({ messages }),
-  appendMessage: (message) => set((s) => ({ messages: [...s.messages, message] })),
+  appendMessage: (message) =>
+    set((s) => ({ messages: [...s.messages, message] })),
   setStreaming: (value) => set({ isStreaming: value }),
   setSyncStatus: (value) => set({ syncStatus: value }),
 }));
@@ -440,6 +488,7 @@ git commit -m "feat: build runbook chat ui shell with state and theming"
 ### Task 6: SSE Streaming UX, Sync UX, and Error States
 
 **Files:**
+
 - Modify: `components/chat/composer.tsx`
 - Modify: `components/chat/assistant-message.tsx`
 - Modify: `components/chat/sidebar.tsx`
@@ -447,6 +496,7 @@ git commit -m "feat: build runbook chat ui shell with state and theming"
 - Modify: `lib/store.ts`
 
 **Interfaces:**
+
 - Consumes: `/api/chat` SSE stream, `/api/sync` (Tasks 3–4); `ChatState` (Task 5).
 - Produces:
   - `sendMessage(content: string)` — full SSE implementation replacing the Task 5 stub.
@@ -491,11 +541,13 @@ git commit -m "feat: add streaming, sync ux, and error states"
 ### Task 7: Dockerization, Operational README, and Final Verification
 
 **Files:**
+
 - Create: `docker-compose.yml`
 - Create: `Dockerfile`
 - Modify: `README.md`
 
 **Interfaces:**
+
 - Consumes: `app/api/health/route.ts` (Task 2), `.env.example` (Task 1).
 - Produces: a runnable three-container stack (`app`, `ollama`, `wiki`) with health checks and a documented operational workflow.
 
@@ -506,6 +558,7 @@ Multi-stage build: install dependencies, `npm run build`, run `npm start` in the
 - [ ] **Step 2: Create `docker-compose.yml`.**
 
 Three services:
+
 - `app`: builds from local `Dockerfile`, depends on `ollama` and `wiki`, env vars pointing at service hostnames (`OLLAMA_BASE_URL=http://ollama:11434`, `WIKI_BASE_URL=http://wiki:3000`), volume `./data/lancedb:/app/data/lancedb`, healthcheck `curl -f http://localhost:3000/api/health`.
 - `ollama`: `ollama/ollama` image, volume for model cache, healthcheck `ollama list`.
 - `wiki`: `requarks/wiki` image (or the project's chosen wiki.js image/tag), healthcheck against its GraphQL endpoint.
@@ -531,6 +584,7 @@ curl -N -X POST http://localhost:3000/api/chat \
   -d '{"threadId":"final","content":"Summarize rollback for service Y"}'
 docker compose down
 ```
+
 Expected: lint passes, build succeeds, health check returns `200`, sync returns stats, chat streams tokens ending in `[DONE]`.
 
 - [ ] **Step 6: Commit.**

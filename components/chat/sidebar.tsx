@@ -25,6 +25,8 @@ export function Sidebar() {
   const threads = useChatStore((s) => s.threads);
   const activeThreadId = useChatStore((s) => s.activeThreadId);
   const selectThread = useChatStore((s) => s.setActiveThread);
+  const sidebarOpen = useChatStore((s) => s.sidebarOpen);
+  const setSidebarOpen = useChatStore((s) => s.setSidebarOpen);
   // We'll wire selectThread with data-fetching later; for now just
   // set the active ID. The ChatPane effect will load messages.
 
@@ -52,14 +54,43 @@ export function Sidebar() {
   );
 
   return (
-    <aside
-      aria-label="Conversation history"
-      className="hidden w-72 shrink-0 border-r border-line bg-panel md:flex md:flex-col"
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <h1 className="text-lg font-semibold text-fg">Runbook Assistant</h1>
-      </div>
+    <>
+      {/* Mobile backdrop */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      <aside
+        aria-label="Conversation history"
+        className={`w-[280px] shrink-0 border-r border-line bg-panel md:flex md:flex-col ${
+          sidebarOpen
+            ? "fixed inset-y-0 left-0 z-50 flex flex-col"
+            : "hidden"
+        }`}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-line px-4 py-3">
+          <h1 className="text-lg font-semibold text-fg">Runbook Assistant</h1>
+          {/* Mobile close button */}
+          <button
+            onClick={() => setSidebarOpen(false)}
+            className="flex size-8 items-center justify-center rounded-lg text-muted hover:bg-surface2 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus md:hidden"
+            aria-label="Close sidebar"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className="size-5"
+              aria-hidden="true"
+            >
+              <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+            </svg>
+          </button>
+        </div>
 
       {/* New Chat button */}
       <div className="px-3 pt-3 pb-2">
@@ -147,5 +178,6 @@ export function Sidebar() {
         )}
       </nav>
     </aside>
+    </>
   );
 }

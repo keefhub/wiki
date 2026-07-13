@@ -36,9 +36,9 @@ export function MessageStream({ messages }: { messages: Message[] }) {
       <div className="mx-auto flex max-w-[820px] flex-col gap-5">
         {messages.map((msg, i) =>
           msg.role === "user" ? (
-            <UserMessage key={i} content={msg.content} />
+            <UserMessage key={msg.role + "-" + i} content={msg.content} />
           ) : (
-            <AssistantMessage key={i} content={msg.content} />
+            <AssistantMessage key={msg.role + "-" + i} content={msg.content} />
           ),
         )}
         <div ref={bottomRef} />

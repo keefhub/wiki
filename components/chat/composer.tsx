@@ -1,11 +1,13 @@
 "use client";
 
 import { useChatStore, sendMessage } from "@/lib/store";
-import { type FormEvent, type KeyboardEvent, useCallback, useRef } from "react";
+import { type FormEvent, type KeyboardEvent, useCallback, useRef, useState } from "react";
 
 export function Composer() {
   const textRef = useRef<HTMLTextAreaElement>(null);
   const isStreaming = useChatStore((s) => s.isStreaming);
+  const [text, setText] = useState("");
+  const isEmpty = text.trim().length === 0;
 
   const handleSubmit = useCallback(
     (e: FormEvent) => {
@@ -17,6 +19,7 @@ export function Composer() {
       sendMessage(content);
       textarea.value = "";
       textarea.style.height = "auto";
+      setText("");
     },
     [],
   );
@@ -35,6 +38,7 @@ export function Composer() {
   const handleInput = useCallback(() => {
     const el = textRef.current;
     if (!el) return;
+    setText(el.value);
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
   }, []);
@@ -57,7 +61,7 @@ export function Composer() {
         />
         <button
           type="submit"
-          disabled={isStreaming}
+          disabled={isStreaming || isEmpty}
           className="flex size-[44px] shrink-0 items-center justify-center rounded-xl bg-accent text-white transition-colors hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50"
           aria-label="Send message"
         >
