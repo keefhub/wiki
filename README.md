@@ -2,6 +2,8 @@
 
 A RAG-powered chat assistant for querying project knowledge stored in wiki.js. Users ask natural-language questions and get answers grounded in wiki content, powered by Mistral (via Ollama) for embeddings and LLM inference.
 
+> For a detailed system architecture reference (file-by-file index, request flows, data model), see [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Architecture
 
 The stack runs as three Docker containers:

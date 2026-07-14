@@ -21,7 +21,7 @@ Three bugs discovered in the POC that block basic usability and responsiveness:
 ```ts
 export async function sendMessage(content: string) {
   const { activeThreadId } = useChatStore.getState();
-  if (!activeThreadId) return;  // ← silently exits, nothing happens
+  if (!activeThreadId) return; // ← silently exits, nothing happens
   // ...
 }
 ```
@@ -67,10 +67,12 @@ If thread creation fails (network error, server down), show `"Failed to create c
 ### Current Behavior
 
 `components/chat/sidebar.tsx` renders a sidebar that is:
+
 - `hidden` on mobile (`<md`), shown as a fixed-position drawer when `sidebarOpen` is true
 - Always `w-[280px] shrink-0` on `md+` — never collapsible
 
 The frontend spec (`RUNBOOK_ASSISTANT_FRONTEND.md`) specifies:
+
 - Desktop: 280px sidebar + fluid chat pane
 - **Tablet: collapsible 72px icon rail** + fluid pane
 - Mobile: drawer sidebar, chat full width
@@ -84,6 +86,7 @@ Add a collapse toggle that shrinks the sidebar to an icon-only rail:
 **Toggle button:** A chevron button at the bottom of the sidebar, visible on `md+` screens, toggles `sidebarCollapsed`.
 
 **Collapsed rail (~56px wide):**
+
 - New Chat icon button
 - Sync icon button (with spinner state)
 - Vertical list of thread icons (first letter of title)
@@ -112,7 +115,7 @@ Add a collapse toggle that shrinks the sidebar to an icon-only rail:
 ```ts
 const response = await fetch(`${config.ollamaBaseUrl}/api/generate`, {
   // ...
-  signal: AbortSignal.timeout(10000),  // ← 10 seconds
+  signal: AbortSignal.timeout(10000), // ← 10 seconds
 });
 ```
 

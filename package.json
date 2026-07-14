@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "stack:up": "bash scripts/start.sh",
+    "stack:down": "bash scripts/stop.sh"
   },
   "dependencies": {
     "@lancedb/lancedb": "^0.31.0",
