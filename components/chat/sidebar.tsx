@@ -27,6 +27,8 @@ export function Sidebar() {
   const selectThread = useChatStore((s) => s.setActiveThread);
   const sidebarOpen = useChatStore((s) => s.sidebarOpen);
   const setSidebarOpen = useChatStore((s) => s.setSidebarOpen);
+  const sidebarCollapsed = useChatStore((s) => s.sidebarCollapsed);
+  const setSidebarCollapsed = useChatStore((s) => s.setSidebarCollapsed);
   const syncStatus = useChatStore((s) => s.syncStatus);
 
   const grouped = useMemo(() => {
@@ -64,13 +66,83 @@ export function Sidebar() {
 
       <aside
         aria-label="Conversation history"
-        className={`w-[280px] shrink-0 border-r border-line bg-panel md:flex md:flex-col ${
+        className={`shrink-0 border-r border-line bg-panel transition-all duration-200 md:flex md:flex-col ${
           sidebarOpen
-            ? "fixed inset-y-0 left-0 z-50 flex flex-col"
+            ? "fixed inset-y-0 left-0 z-50 flex w-[280px] flex-col"
             : "hidden"
+        } ${
+          !sidebarOpen && sidebarCollapsed
+            ? "md:flex md:w-[56px]"
+            : ""
+        } ${
+          !sidebarOpen && !sidebarCollapsed
+            ? "md:flex md:w-[280px]"
+            : ""
         }`}
       >
         {/* Header */}
+        {sidebarCollapsed && !sidebarOpen ? (
+          /* ── Collapsed icon rail ────────────────────────── */
+          <div className="flex flex-col items-center gap-1 px-2 pt-3">
+            {/* New Chat */}
+            <button
+              onClick={handleNewChat}
+              className="flex size-10 items-center justify-center rounded-lg bg-accent text-white transition-colors hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              aria-label="New chat"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="size-5" aria-hidden="true">
+                <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z" />
+              </svg>
+            </button>
+
+            {/* Sync */}
+            <button
+              onClick={triggerSync}
+              disabled={syncStatus === "syncing"}
+              className="flex size-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface2 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              aria-label="Sync knowledge base"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className={`size-5 ${syncStatus === "syncing" ? "animate-spin" : ""}`} aria-hidden="true">
+                <path fillRule="evenodd" d="M15.312 11.424a5.5 5.5 0 01-9.201 2.466l-.312-.311h2.433a.75.75 0 000-1.5H3.989a.75.75 0 00-.75.75v4.242a.75.75 0 001.5 0v-2.43l.31.31a7 7 0 0011.712-3.138.75.75 0 00-1.449-.39zm1.23-3.723a.75.75 0 00.219-.53V2.929a.75.75 0 00-1.5 0V5.36l-.31-.31A7 7 0 003.239 8.188a.75.75 0 101.448.389A5.5 5.5 0 0113.89 6.11l.311.31h-2.432a.75.75 0 000 1.5h4.243a.75.75 0 00.53-.219z" clipRule="evenodd" />
+              </svg>
+            </button>
+
+            {/* Divider */}
+            <div className="my-2 h-px w-8 bg-line" />
+
+            {/* Thread icons */}
+            <nav className="flex flex-1 flex-col items-center gap-1 overflow-y-auto" aria-label="Threads">
+              {threads.map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => handleSelect(t.id)}
+                  className={`flex size-10 items-center justify-center rounded-lg text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+                    t.id === activeThreadId
+                      ? "bg-surface2 text-accent ring-1 ring-accent/30"
+                      : "text-muted hover:bg-surface2 hover:text-fg"
+                  }`}
+                  title={t.title}
+                  aria-label={t.title}
+                >
+                  {t.title.charAt(0).toUpperCase()}
+                </button>
+              ))}
+            </nav>
+
+            {/* Expand button */}
+            <button
+              onClick={() => setSidebarCollapsed(false)}
+              className="mb-3 flex size-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface2 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              aria-label="Expand sidebar"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="size-4" aria-hidden="true">
+                <path fillRule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clipRule="evenodd" />
+              </svg>
+            </button>
+          </div>
+        ) : (
+          /* ── Expanded sidebar ───────────────────────────── */
+          <>
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <h1 className="text-lg font-semibold text-fg">Runbook Assistant</h1>
           {/* Mobile close button */}
@@ -183,6 +255,22 @@ export function Sidebar() {
           </p>
         )}
       </nav>
+
+      {/* Collapse toggle (desktop) */}
+      <div className="hidden border-t border-line px-3 py-2 md:flex">
+        <button
+          onClick={() => setSidebarCollapsed(true)}
+          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-muted transition-colors hover:bg-surface2 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          aria-label="Collapse sidebar"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="size-4" aria-hidden="true">
+            <path fillRule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clipRule="evenodd" />
+          </svg>
+          Collapse
+        </button>
+      </div>
+          </>
+        )}
     </aside>
     </>
   );

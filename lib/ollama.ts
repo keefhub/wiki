@@ -29,7 +29,7 @@ export async function* streamCompletion(payload: {
       prompt: payload.prompt,
       stream: true,
     }),
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(60000),
   });
 
   if (!response.ok) {

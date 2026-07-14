@@ -17,6 +17,7 @@ type ChatState = {
   syncStatus: "idle" | "syncing" | "complete" | "error";
   sendError: string | null;
   sidebarOpen: boolean;
+  sidebarCollapsed: boolean;
   setThreads: (threads: Thread[]) => void;
   setActiveThread: (id: string | null) => void;
   setMessages: (messages: Message[]) => void;
@@ -26,6 +27,7 @@ type ChatState = {
   setSyncStatus: (value: ChatState["syncStatus"]) => void;
   setSendError: (error: string | null) => void;
   setSidebarOpen: (open: boolean) => void;
+  setSidebarCollapsed: (collapsed: boolean) => void;
 };
 
 export const useChatStore = create<ChatState>((set) => ({
@@ -37,6 +39,7 @@ export const useChatStore = create<ChatState>((set) => ({
   syncStatus: "idle",
   sendError: null,
   sidebarOpen: false,
+  sidebarCollapsed: false,
   setThreads: (threads) => set({ threads }),
   setActiveThread: (id) => set({ activeThreadId: id }),
   setMessages: (messages) => set({ messages }),
@@ -47,6 +50,7 @@ export const useChatStore = create<ChatState>((set) => ({
   setSyncStatus: (value) => set({ syncStatus: value }),
   setSendError: (error) => set({ sendError: error }),
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
+  setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
 }));
 
 // ── Data-fetching actions ──────────────────────────────────────────
@@ -83,8 +87,16 @@ export async function selectThread(id: string) {
 }
 
 export async function sendMessage(content: string) {
-  const { activeThreadId } = useChatStore.getState();
-  if (!activeThreadId) return;
+  let { activeThreadId } = useChatStore.getState();
+  if (!activeThreadId) {
+    const id = await createThread();
+    if (!id) {
+      useChatStore.getState().setSendError("Failed to create conversation");
+      return;
+    }
+    useChatStore.getState().setActiveThread(id);
+    activeThreadId = id;
+  }
 
   // Append user message immediately
   useChatStore.getState().appendMessage({ id: crypto.randomUUID(), role: "user", content });
