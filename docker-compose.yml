@@ -11,8 +11,11 @@ services:
     environment:
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_MODEL: mistral
+      OLLAMA_EMBED_MODEL: nomic-embed-text:v1.5
+      OLLAMA_GENERATE_TIMEOUT_MS: ${OLLAMA_GENERATE_TIMEOUT_MS:-600000}
       WIKI_BASE_URL: http://wiki:3000
       WIKI_GRAPHQL_PATH: /graphql
+      WIKI_API_TOKEN: ${WIKI_API_TOKEN:-}
       LANCEDB_PATH: ./data/lancedb
     volumes:
       - ./data/lancedb:/app/data/lancedb

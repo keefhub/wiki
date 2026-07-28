@@ -1,6 +1,6 @@
 # System Architecture
 
-> Runbook Assistant — a RAG chat app over wiki.js content, using Ollama (Mistral) for embeddings/inference and LanceDB as the embedded vector store.
+> Runbook Assistant — a RAG chat app over wiki.js content, using Ollama (`nomic-embed-text` for embeddings, `mistral` for inference) and LanceDB as the embedded vector store.
 >
 > **Agent note:** This file is indexed for fast lookup. Use the **File Index** table below to jump straight to the file that owns a concept instead of grepping the whole tree. Only read the source file itself if you need implementation detail beyond what's summarized here.
 
@@ -22,7 +22,8 @@
 | Framework                   | Next.js 16 (App Router), React 19                          |
 | Language                    | TypeScript                                                 |
 | Vector DB                   | LanceDB (embedded, file-backed at `./data/lancedb`)        |
-| LLM / Embeddings            | Ollama running `mistral`, reached over HTTP                |
+| Embeddings                  | Ollama running `nomic-embed-text`, reached over HTTP       |
+| LLM (inference)             | Ollama running `mistral`, reached over HTTP                |
 | Source of truth for content | wiki.js (GraphQL API)                                      |
 | State mgmt (frontend)       | Zustand (`lib/store.ts`)                                   |
 | Styling                     | Tailwind CSS v4                                            |
@@ -39,19 +40,20 @@ Read this table before opening files. It tells you which file to open for a give
 | File                                 | Responsibility                                                                                                                         | Key exports                                                                          |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | [lib/config.ts](lib/config.ts)       | Central env-var config loader, throws if a required var is missing and has no fallback                                                 | `getConfig()`, `AppConfig`                                                           |
-| [lib/lancedb.ts](lib/lancedb.ts)     | LanceDB connection singleton + schema bootstrap for `chunks` and `threads` tables                                                      | `getDb()`, `ensureTables()`, `dropChunksTable()`                                     |
-| [lib/wiki.ts](lib/wiki.ts)           | GraphQL client for wiki.js; fetches page list then each page's content                                                                 | `fetchWikiPages()`                                                                   |
+| [lib/lancedb.ts](lib/lancedb.ts)     | LanceDB connection singleton + schema bootstrap for `threads`; atomic `chunks` table replacement via LanceDB's overwrite mode (renameTable is Cloud-only, not available in OSS) | `getDb()`, `ensureTables()`, `replaceChunksTable()`                                  |
+| [lib/wiki.ts](lib/wiki.ts)           | GraphQL client for wiki.js; fetches page list then each page's content (concurrency-limited), reports per-page failures                | `fetchWikiPages()`, `WikiFetchResult`                                                |
 | [lib/chunker.ts](lib/chunker.ts)     | Heading-aware markdown chunker (~500 token target, splits on `#`/`##`/`###`, falls back to paragraph splitting for oversized sections) | `chunkMarkdown()`, `Chunk`                                                           |
-| [lib/ollama.ts](lib/ollama.ts)       | HTTP client for Ollama: embeddings (`/api/embeddings`) and streaming completions (`/api/generate`)                                     | `createEmbedding()`, `streamCompletion()` (async generator)                          |
+| [lib/ollama.ts](lib/ollama.ts)       | HTTP client for Ollama: embeddings (`/api/embeddings`, `nomic-embed-text`) and streaming completions (`/api/generate`, `mistral`)      | `createEmbedding()`, `streamCompletion()` (async generator)                          |
 | [lib/prompt.ts](lib/prompt.ts)       | Builds the RAG prompt string from retrieved chunks + user query                                                                        | `buildRagPrompt()`                                                                   |
 | [lib/sync-lock.ts](lib/sync-lock.ts) | In-memory mutex so only one `/api/sync` run happens at a time (single-process only, not distributed)                                   | `acquireSyncLock()`, `releaseSyncLock()`                                             |
+| [lib/concurrency.ts](lib/concurrency.ts) | Concurrency-limited `Promise.all`-style mapper, used to bound parallel Ollama/wiki.js requests during sync                        | `mapWithConcurrency()`                                                               |
 | [lib/store.ts](lib/store.ts)         | Zustand store + data-fetching actions for the frontend (threads, messages, SSE chat streaming, sync trigger)                           | `useChatStore`, `createThread()`, `selectThread()`, `sendMessage()`, `triggerSync()` |
 
 ### API routes (`app/api/**/route.ts`)
 
 | Route                                                              | Method         | Responsibility                                                                                                                                                                                                                                                    |
 | ------------------------------------------------------------------ | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [app/api/sync/route.ts](app/api/sync/route.ts)                     | `POST`         | Full reindex: fetch wiki pages → chunk → embed each chunk via Ollama → drop + rebuild `chunks` table. Guarded by `sync-lock`. Returns `{ stats: { pagesIndexed, chunksCreated, durationMs } }`. `409` if a sync is already running, `502` if wiki.js unreachable. |
+| [app/api/sync/route.ts](app/api/sync/route.ts)                     | `POST`         | Full reindex: fetch wiki pages (concurrency-limited) → chunk → embed chunks via Ollama (concurrency-limited) → atomically overwrite `chunks` sized to the real embedding dimension. Guarded by `sync-lock`. Refuses to touch the index if wiki.js returns zero pages, there's no chunkable content, or every embedding call fails. Returns `{ stats: { pagesIndexed, pagesFailed, chunksCreated, chunksFailed, durationMs } }`. `409` if a sync is already running, `502` if wiki.js unreachable or all embeddings fail, `422` if there's nothing to index. |
 | [app/api/chat/route.ts](app/api/chat/route.ts)                     | `POST`         | RAG chat turn: embed query → vector search top-5 `chunks` → build prompt → stream tokens from Ollama as SSE (`data: {token}\n\n`, terminated by `data: [DONE]`) → persist user+assistant messages to `threads` table. `503` if Ollama unreachable.                |
 | [app/api/threads/route.ts](app/api/threads/route.ts)               | `POST` / `GET` | `POST` creates a new thread id (uuid, no row until first message). `GET` lists all threads, grouped/derived from `threads` table rows (title = first user message, sorted by `updated_at` desc).                                                                  |
 | [app/api/threads/[id]/route.ts](app/api/threads/%5Bid%5D/route.ts) | `GET`          | Returns all messages for one `thread_id`, sorted ascending by `created_at`.                                                                                                                                                                                       |
@@ -91,7 +93,7 @@ flowchart LR
         UI --> API
         API --> LDB
     end
-    Ollama["ollama container\nmistral (embeddings + LLM)"]
+    Ollama["ollama container\nnomic-embed-text (embeddings)\nmistral (LLM)"]
     Wiki["wiki container\nrequarks/wiki:2 (GraphQL)"]
 
     API -- "embeddings + generate" --> Ollama
@@ -103,7 +105,7 @@ Three Docker Compose services (see [docker-compose.yml](docker-compose.yml)):
 | Service  | Image                               | Port      | Role                                       |
 | -------- | ----------------------------------- | --------- | ------------------------------------------ |
 | `app`    | built from [Dockerfile](Dockerfile) | 3000      | Next.js UI + API routes + embedded LanceDB |
-| `ollama` | `ollama/ollama`                     | 11434     | Embeddings (`mistral`) + LLM inference     |
+| `ollama` | `ollama/ollama`                     | 11434     | Embeddings (`nomic-embed-text`) + LLM inference (`mistral`) |
 | `wiki`   | `requarks/wiki:2`                   | 3001→3000 | Source-of-truth content via GraphQL        |
 
 LanceDB is **not** a separate service — it's an in-process embedded database inside `app`, persisted to a bind-mounted volume.
@@ -113,11 +115,11 @@ LanceDB is **not** a separate service — it's an in-process embedded database i
 ### Sync flow (`POST /api/sync`)
 
 1. Acquire in-process lock ([lib/sync-lock.ts](lib/sync-lock.ts)); `409` if already syncing.
-2. [lib/wiki.ts](lib/wiki.ts) `fetchWikiPages()` — GraphQL list + per-page fetch against wiki.js; `502` on failure.
-3. [lib/lancedb.ts](lib/lancedb.ts) drops and recreates the `chunks` table (full replace, idempotent).
-4. For each page: [lib/chunker.ts](lib/chunker.ts) `chunkMarkdown()` splits by heading (~500 tokens/chunk).
-5. For each chunk: [lib/ollama.ts](lib/ollama.ts) `createEmbedding()` gets a vector; row inserted into `chunks`.
-6. Returns `{ stats: { pagesIndexed, chunksCreated, durationMs } }`; lock released in `finally`.
+2. [lib/wiki.ts](lib/wiki.ts) `fetchWikiPages()` — GraphQL list + per-page fetch against wiki.js, concurrency-limited via [lib/concurrency.ts](lib/concurrency.ts); `502` on total failure, failed individual pages are reported in `pagesFailed` rather than silently dropped. `422` if zero pages come back (refuses to wipe the existing index).
+3. For each page: [lib/chunker.ts](lib/chunker.ts) `chunkMarkdown()` splits by heading (~500 tokens/chunk). `422` if there's no chunkable content.
+4. [lib/ollama.ts](lib/ollama.ts) `createEmbedding()` embeds all chunks with `nomic-embed-text`, concurrency-limited; per-chunk failures are counted in `chunksFailed` and skipped rather than aborting the whole sync. `502` if every embedding call fails.
+5. [lib/lancedb.ts](lib/lancedb.ts) `replaceChunksTable()` atomically replaces the `chunks` table with the embedded rows via LanceDB's `createTable(..., { mode: "overwrite" })` — a single versioned swap, sized to the real embedding dimension. In-flight reads keep seeing the prior version until the call completes.
+6. Returns `{ stats: { pagesIndexed, pagesFailed, chunksCreated, chunksFailed, durationMs } }`; lock released in `finally`.
 
 ### Chat flow (`POST /api/chat`, SSE)
 
@@ -131,14 +133,14 @@ LanceDB is **not** a separate service — it's an in-process embedded database i
 
 ## Data Model (LanceDB)
 
-Two tables, created/ensured by [lib/lancedb.ts](lib/lancedb.ts) `ensureTables()`:
+Two tables, bootstrapped by [lib/lancedb.ts](lib/lancedb.ts) `ensureTables()`:
 
-**`chunks`** — one row per indexed content chunk (rebuilt wholesale on every sync)
+**`chunks`** — one row per indexed content chunk (rebuilt wholesale on every sync via an atomic overwrite, see [Sync flow](#sync-flow-post-apisync))
 | Column | Type | Notes |
 |---|---|---|
 | `id` | string | uuid |
 | `text` | string | chunk content |
-| `vector` | float[4096] | embedding (dimension matches Ollama/mistral output) |
+| `vector` | float[N] | embedding; dimension is derived from the actual Ollama model output at sync time, not hardcoded |
 | `page_id` | string | wiki.js page id |
 | `page_title` | string | |
 | `page_path` | string | |
@@ -162,9 +164,12 @@ All resolved by [lib/config.ts](lib/config.ts) `getConfig()`. Each has a local-d
 | Var                 | Default (fallback)                                        | Used by                          |
 | ------------------- | --------------------------------------------------------- | -------------------------------- |
 | `OLLAMA_BASE_URL`   | `http://localhost:11434` (compose: `http://ollama:11434`) | [lib/ollama.ts](lib/ollama.ts)   |
-| `OLLAMA_MODEL`      | `mistral`                                                 | [lib/ollama.ts](lib/ollama.ts)   |
+| `OLLAMA_MODEL`      | `mistral`                                                 | [lib/ollama.ts](lib/ollama.ts) — LLM inference (`/api/generate`) |
+| `OLLAMA_EMBED_MODEL` | `nomic-embed-text:v1.5`                                  | [lib/ollama.ts](lib/ollama.ts) — embeddings (`/api/embeddings`) |
+| `OLLAMA_GENERATE_TIMEOUT_MS` | `600000` (10 min)                                | [lib/ollama.ts](lib/ollama.ts) — idle timeout, reset on every streamed chunk (not a total-duration cap); CPU-only inference can be silent for minutes during prompt eval before the first token streams back |
 | `WIKI_BASE_URL`     | `http://localhost:3001` (compose: `http://wiki:3000`)     | [lib/wiki.ts](lib/wiki.ts)       |
 | `WIKI_GRAPHQL_PATH` | `/graphql`                                                | [lib/wiki.ts](lib/wiki.ts)       |
+| `WIKI_API_TOKEN`    | none (optional)                                            | [lib/wiki.ts](lib/wiki.ts) — sent as a Bearer token; required because wiki.js's `pages.single`/`singleByPath` resolvers check `manage:pages`/`delete:pages`, not `read:pages`, so anonymous/Guest reads can never satisfy them regardless of page rules |
 | `LANCEDB_PATH`      | `./data/lancedb`                                          | [lib/lancedb.ts](lib/lancedb.ts) |
 
 ## Frontend State

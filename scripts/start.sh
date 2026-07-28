@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Brings up the full Runbook Assistant stack (app + ollama + wiki) via Docker Compose,
-# waits for Ollama to be healthy, and pulls the required model.
+# waits for Ollama to be healthy, and pulls the required models.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 MODEL="${OLLAMA_MODEL:-mistral}"
+EMBED_MODEL="${OLLAMA_EMBED_MODEL:-nomic-embed-text:v1.5}"
 
 # Fall back to Docker Desktop's Windows binaries if `docker` isn't on PATH
 # (happens in WSL when Docker Desktop's WSL integration is disabled for
@@ -39,10 +40,13 @@ for _ in $(seq 1 60); do
 done
 
 if [[ "${status:-}" != "healthy" ]]; then
-  echo "Warning: ollama did not report healthy in time; attempting model pull anyway." >&2
+  echo "Warning: ollama did not report healthy in time; attempting model pulls anyway." >&2
 fi
 
-echo "==> Pulling model '$MODEL' (skips if already present)..."
+echo "==> Pulling embedding model '$EMBED_MODEL' (skips if already present)..."
+docker compose exec -T ollama ollama pull "$EMBED_MODEL"
+
+echo "==> Pulling inference model '$MODEL' (skips if already present)..."
 docker compose exec -T ollama ollama pull "$MODEL"
 
 echo "==> Waiting for app to become healthy..."

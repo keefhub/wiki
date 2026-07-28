@@ -1,6 +1,6 @@
 # Runbook Assistant
 
-A RAG-powered chat assistant for querying project knowledge stored in wiki.js. Users ask natural-language questions and get answers grounded in wiki content, powered by Mistral (via Ollama) for embeddings and LLM inference.
+A RAG-powered chat assistant for querying project knowledge stored in wiki.js. Users ask natural-language questions and get answers grounded in wiki content, powered by Ollama — `nomic-embed-text` for embeddings and `mistral` for LLM inference.
 
 > For a detailed system architecture reference (file-by-file index, request flows, data model), see [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -11,7 +11,7 @@ The stack runs as three Docker containers:
 | Container | Image             | Role                                           |
 | --------- | ----------------- | ---------------------------------------------- |
 | `app`     | Next.js + LanceDB | Chat UI, API routes, embedded vector database  |
-| `ollama`  | ollama/ollama     | Embedding generation + LLM inference (Mistral) |
+| `ollama`  | ollama/ollama     | Embeddings (`nomic-embed-text`) + LLM inference (`mistral`) |
 | `wiki`    | requarks/wiki:2   | Source of truth — serves pages via GraphQL API |
 
 LanceDB runs in-process inside the `app` container. Data files persist at `./data/lancedb` via a mounted volume.
@@ -56,9 +56,10 @@ docker compose up --build -d
 
 This builds the `app` container and starts all three services. The first run will pull the Ollama and wiki.js images.
 
-Once started, pull the Mistral model inside the Ollama container:
+Once started, pull both models inside the Ollama container — the embedding model and the inference model:
 
 ```bash
+docker compose exec ollama ollama pull nomic-embed-text
 docker compose exec ollama ollama pull mistral
 ```
 
@@ -86,7 +87,7 @@ The sync:
 
 1. Fetches all pages from wiki.js via GraphQL
 2. Chunks each page (heading-aware, ~500 tokens)
-3. Embeds each chunk via Ollama
+3. Embeds each chunk via Ollama (`nomic-embed-text`)
 4. Rebuilds the LanceDB `chunks` table (full replace — idempotent)
 
 Returns JSON with stats: pages indexed, chunks created, and duration.
@@ -102,5 +103,5 @@ Returns JSON with stats: pages indexed, chunks created, and duration.
 | —      | Empty wiki (no pages)           | Sync completes with 0 indexed. Chat: "No knowledge base indexed yet." |
 | —      | Query matches nothing           | Low-similarity results. Assistant says it lacks info.                 |
 | 409    | Concurrent syncs                | "Sync already in progress."                                           |
-| —      | Model not pulled                | Clear error: "Run `ollama pull mistral`."                             |
+| —      | Model not pulled                | Clear error: run `ollama pull nomic-embed-text` (embeddings) and `ollama pull mistral` (inference). |
 | —      | LanceDB file corruption         | Suggest re-sync as recovery. `chunks` is always replaceable.          |

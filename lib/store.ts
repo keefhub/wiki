@@ -143,19 +143,25 @@ export async function sendMessage(content: string) {
 
         if (payload === "[DONE]") { streamDone = true; break; }
 
+        let parsed: { token?: string; error?: string };
         try {
-          const parsed = JSON.parse(payload) as { token?: string };
-          if (parsed.token) {
-            const state = useChatStore.getState();
-            const msgs = state.messages;
-            const last = msgs[msgs.length - 1];
-            if (last?.role === "assistant") {
-              const updated = { ...last, content: last.content + parsed.token };
-              state.setMessages([...msgs.slice(0, -1), updated]);
-            }
-          }
+          parsed = JSON.parse(payload) as { token?: string; error?: string };
         } catch {
-          // skip malformed lines
+          continue; // skip malformed lines
+        }
+
+        if (parsed.error) {
+          throw new Error(parsed.error);
+        }
+
+        if (parsed.token) {
+          const state = useChatStore.getState();
+          const msgs = state.messages;
+          const last = msgs[msgs.length - 1];
+          if (last?.role === "assistant") {
+            const updated = { ...last, content: last.content + parsed.token };
+            state.setMessages([...msgs.slice(0, -1), updated]);
+          }
         }
       }
     }

@@ -21,10 +21,16 @@ export async function POST(request: Request) {
   let vector: number[];
   try {
     vector = await createEmbedding(content);
-  } catch {
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const unreachable =
+      err instanceof Error &&
+      (err.name === "TimeoutError" ||
+        err.name === "AbortError" ||
+        "cause" in err); // fetch connection errors carry a cause
     return Response.json(
-      { error: "Ollama is unreachable" },
-      { status: 503 }
+      { error: `Embedding failed: ${message}` },
+      { status: unreachable ? 503 : 502 }
     );
   }
 
@@ -38,15 +44,25 @@ export async function POST(request: Request) {
   }> = [];
 
   if (tables.includes("chunks")) {
-    const chunksTable = await conn.openTable("chunks");
-    const results = await chunksTable.search(vector).limit(5).toArray();
+    try {
+      const chunksTable = await conn.openTable("chunks");
+      const results = await chunksTable.search(vector).limit(5).toArray();
 
-    for (const row of results) {
-      contexts.push({
-        pageTitle: row.page_title as string,
-        headingPath: row.heading_path as string,
-        text: row.text as string,
-      });
+      for (const row of results) {
+        contexts.push({
+          pageTitle: row.page_title as string,
+          headingPath: row.heading_path as string,
+          text: row.text as string,
+        });
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return Response.json(
+        {
+          error: `Search index not ready — run a sync first. (${message})`,
+        },
+        { status: 503 }
+      );
     }
   }
 
@@ -89,10 +105,11 @@ export async function POST(request: Request) {
             created_at: new Date().toISOString(),
           },
         ]);
-      } catch {
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
         controller.enqueue(
           new TextEncoder().encode(
-            `data: ${JSON.stringify({ error: "Stream failed" })}\n\n`
+            `data: ${JSON.stringify({ error: `Stream failed: ${message}` })}\n\n`
           )
         );
         controller.enqueue(new TextEncoder().encode("data: [DONE]\n\n"));

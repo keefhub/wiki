@@ -5,7 +5,7 @@ export async function createEmbedding(input: string): Promise<number[]> {
   const response = await fetch(`${config.ollamaBaseUrl}/api/embeddings`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model: config.ollamaModel, prompt: input }),
+    body: JSON.stringify({ model: config.ollamaEmbedModel, prompt: input }),
     signal: AbortSignal.timeout(30000),
   });
 
@@ -21,45 +21,66 @@ export async function* streamCompletion(payload: {
   prompt: string;
 }): AsyncGenerator<string> {
   const config = getConfig();
-  const response = await fetch(`${config.ollamaBaseUrl}/api/generate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: config.ollamaModel,
-      prompt: payload.prompt,
-      stream: true,
-    }),
-    signal: AbortSignal.timeout(60000),
-  });
 
-  if (!response.ok) {
-    throw new Error(`Ollama generate failed: ${response.status}`);
-  }
+  // An idle timeout (reset on every chunk received) rather than an absolute
+  // one: CPU-only Ollama inference can spend minutes silently evaluating the
+  // prompt before the first token streams back, so a fixed total-duration
+  // deadline aborts mid-response instead of only on a genuine hang.
+  const controller = new AbortController();
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  const resetIdleTimer = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(
+      () => controller.abort(),
+      config.ollamaGenerateTimeoutMs
+    );
+  };
+  resetIdleTimer();
 
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error("No response body from Ollama");
+  try {
+    const response = await fetch(`${config.ollamaBaseUrl}/api/generate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: config.ollamaModel,
+        prompt: payload.prompt,
+        stream: true,
+      }),
+      signal: controller.signal,
+    });
 
-  const decoder = new TextDecoder();
-  let buffer = "";
+    if (!response.ok) {
+      throw new Error(`Ollama generate failed: ${response.status}`);
+    }
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error("No response body from Ollama");
 
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
+    const decoder = new TextDecoder();
+    let buffer = "";
 
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      try {
-        const parsed = JSON.parse(line) as { response?: string; done?: boolean };
-        if (parsed.response) {
-          yield parsed.response;
+    while (true) {
+      const { done, value } = await reader.read();
+      resetIdleTimer();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          const parsed = JSON.parse(line) as { response?: string; done?: boolean };
+          if (parsed.response) {
+            yield parsed.response;
+          }
+        } catch {
+          // Skip unparseable lines
         }
-      } catch {
-        // Skip unparseable lines
       }
     }
+  } finally {
+    clearTimeout(idleTimer);
   }
 }
